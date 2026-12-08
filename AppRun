@@ -1,0 +1,83 @@
+#!/bin/bash
+
+set -u
+
+APP_NAME="Pally file paste"
+REQUIRED_DOTNET_MAJOR=10
+REQUIRED_ARCH="x86_64"
+APP_DLL="pallyFilePaste.Desktop.dll"
+DOWNLOAD_URL="https://dotnet.microsoft.com/download/dotnet/10.0"
+
+APPDIR="${APPDIR:-$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)}"
+APP_DIR="$APPDIR/usr/bin"
+APP_DLL_PATH="$APP_DIR/$APP_DLL"
+
+show_error() {
+    local message="$1"
+
+    if command -v zenity >/dev/null 2>&1; then
+        if zenity --error --title="$APP_NAME" --text="$message" 2>/dev/null; then
+            return 0
+        fi
+    fi
+
+    if command -v kdialog >/dev/null 2>&1; then
+        if kdialog --title "$APP_NAME" --error "$message" 2>/dev/null; then
+            return 0
+        fi
+    fi
+
+    if command -v yad >/dev/null 2>&1; then
+        if yad --error --title="$APP_NAME" --text="$message" 2>/dev/null; then
+            return 0
+        fi
+    fi
+
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send --urgency=critical "$APP_NAME" "$message" 2>/dev/null || true
+    fi
+
+    printf '%s: Error\n%s\n' "$APP_NAME" "$message" >&2
+}
+
+fail() {
+    show_error "$1"
+    exit 1
+}
+
+if [[ "$(uname -m)" != "$REQUIRED_ARCH" ]]; then
+    fail "This AppImage requires a $REQUIRED_ARCH Linux system.
+
+Detected architecture: $(uname -m)"
+fi
+
+if [[ ! -f "$APP_DLL_PATH" ]]; then
+    fail "The application files are incomplete.
+
+Missing file:
+$APP_DLL_PATH"
+fi
+
+if ! command -v dotnet >/dev/null 2>&1; then
+    fail ".NET $REQUIRED_DOTNET_MAJOR is required to run this application.
+
+Install the .NET runtime from:
+$DOWNLOAD_URL"
+fi
+
+if ! runtime_list="$(dotnet --list-runtimes 2>/dev/null)"; then
+    fail "Unable to query the installed .NET runtimes.
+
+Check your .NET installation and try again."
+fi
+
+if ! grep -Eq "^Microsoft\.NETCore\.App ${REQUIRED_DOTNET_MAJOR}\." <<< "$runtime_list"; then
+    fail ".NET $REQUIRED_DOTNET_MAJOR is required to run this application.
+
+Install the .NET runtime from:
+$DOWNLOAD_URL"
+fi
+
+cd "$APP_DIR" || fail "Unable to access the application directory."
+
+exec dotnet "$APP_DLL_PATH" "$@"

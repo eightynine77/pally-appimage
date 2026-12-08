@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=pally file paste
+Exec=pallyFilePaste
+Icon=pallyFilePaste_icon
+Type=Application
+Categories=Utility;
